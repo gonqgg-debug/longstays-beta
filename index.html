@@ -1,0 +1,1323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Long-Term Rentals AI Finder (Offline Prototype)</title>
+  <style>
+    :root {
+      /* Light glass surfaces */
+      --bg: #f5f7fb;
+      --surface: rgba(255,255,255,0.75);
+      --glass: rgba(255,255,255,0.55);
+      --line: rgba(60,60,70,0.15);
+
+      /* Text */
+      --ink: #1c1d21;
+      --muted: #5f6368;
+      --brand: #007aff;     /* iOS blue accent */
+      --accent: #34c759;    /* iOS green accent */
+
+      /* Shadows & blur */
+      --shadow-elev: 0 8px 24px rgba(0,0,0,0.08);
+      --blur: 20px;
+
+      /* Radius & motion */
+      --r-lg: 18px;
+      --r-xl: 22px;
+      --dur: .28s;
+      --ease: cubic-bezier(.2,.8,.2,1);
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      background:
+        radial-gradient(1200px 800px at 20% -10%, #ffffff 0%, #e9efff 100%);
+      background-attachment: fixed;
+      color: var(--ink);
+      font-family: -apple-system, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      line-height: 1.5;
+      letter-spacing: .2px;
+    }
+
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .app { display: grid; grid-template-rows: auto auto 1fr auto; gap: 16px; padding: 16px; max-width: 1280px; margin: 0 auto; }
+
+    /* Glass Helpers */
+    .glass {
+      background: var(--surface);
+      -webkit-backdrop-filter: blur(var(--blur)) saturate(1.5);
+      backdrop-filter: blur(var(--blur)) saturate(1.5);
+      border: 1px solid var(--line);
+      border-radius: var(--r-xl);
+      box-shadow: var(--shadow-elev);
+    }
+    .glass-strong {
+      background: rgba(255,255,255,0.85);
+      -webkit-backdrop-filter: blur(28px) saturate(1.8);
+      backdrop-filter: blur(28px) saturate(1.8);
+    }
+
+    /* Hero */
+    header { position: relative; overflow: hidden; border-radius: var(--r-xl); box-shadow: var(--shadow-elev); border: 1px solid var(--line); }
+    .hero { background: var(--surface); -webkit-backdrop-filter: blur(var(--blur)) saturate(1.5); backdrop-filter: blur(var(--blur)) saturate(1.5); padding: 36px 24px; }
+    .hero-wrap { display: grid; gap: 14px; }
+    .h1 { font-size: 38px; line-height: 42px; font-weight: 800; letter-spacing: .2px; }
+    .h2 { font-size: 28px; line-height: 34px; font-weight: 700; }
+    .h3 { font-size: 20px; line-height: 26px; font-weight: 700; }
+    .sub { color: var(--muted); }
+    .searchbar { display: grid; grid-template-columns: 1fr 180px 140px auto; gap: 10px; padding: 12px; border-radius: 16px; background: var(--glass); border: 1px solid var(--line); -webkit-backdrop-filter: blur(20px) saturate(1.5); backdrop-filter: blur(20px) saturate(1.5); box-shadow: var(--shadow-elev); }
+    .destinations { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+    .dest-chip { background: rgba(0,0,0,0.05); border: 1px solid var(--line); color: var(--ink); border-radius: 999px; padding: 6px 10px; cursor: pointer; transition: all var(--dur) var(--ease); }
+    .dest-chip:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0,0,0,0.08); }
+
+    .logo {
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .logo .dot { width: 10px; height: 10px; background: var(--accent-2); border-radius: 50%; box-shadow: 0 0 12px var(--accent-2); }
+
+    .header-actions { display: flex; gap: 8px; align-items: center; }
+    .btn { border: 1px solid var(--line); background: var(--glass); color: var(--ink); border-radius: 14px; padding: 8px 12px; cursor: pointer; transition: all var(--dur) var(--ease); -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2); box-shadow: var(--shadow-elev); }
+    .btn:hover { transform: translateY(-2px); box-shadow: 0 10px 26px rgba(0,0,0,0.12); }
+    .btn:focus-visible { box-shadow: 0 0 0 3px rgba(0,122,255,0.15); }
+    .btn[aria-pressed="true"] { box-shadow: 0 0 0 3px rgba(0,122,255,0.15); }
+    .btn-primary { background: linear-gradient(180deg, #fff 0%, #f2f5f9 100%); border: 1px solid rgba(0,0,0,0.1); color: var(--ink); }
+    .btn-accent { background: linear-gradient(180deg,#007aff,#005fdb); border: 1px solid rgba(0,0,0,0.05); color: #fff; }
+    .btn-danger { background: linear-gradient(180deg, #fff 0%, #f8eaea 100%); border-color: rgba(0,0,0,0.1); color: #7a1f1f; }
+    .btn-ghost { background: transparent; border-color: var(--line); }
+
+    .filters { display:none }
+    .filters h3 { margin: 6px 0 12px; font-size: 14px; color: var(--muted); }
+    .filters .group { margin-bottom: 14px; }
+    .filters label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+    .field { display: flex; gap: 8px; align-items: center; }
+    .input, select, .range {
+      width: 100%;
+      background: var(--glass);
+      color: var(--ink);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 8px 10px;
+      -webkit-backdrop-filter: blur(12px);
+      backdrop-filter: blur(12px);
+      transition: all var(--dur) var(--ease);
+    }
+    .checkbox-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .chip { display: inline-flex; align-items: center; gap: 6px; background: rgba(0,0,0,0.05); color: var(--brand); border: 1px solid var(--line); padding: 6px 10px; border-radius: 999px; font-size: 12px; white-space: nowrap; transition: all var(--dur) var(--ease); }
+    .chip:hover { box-shadow: 0 6px 18px rgba(0,0,0,0.08); }
+
+    .main { display: grid; grid-template-columns: 1fr 360px; gap: 16px; }
+    .results { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-content: start; }
+    .results-head { display: flex; align-items: center; justify-content: space-between; margin: 6px 2px; }
+    .summary-pills { display:flex; gap:8px; flex-wrap: wrap; }
+    .pill { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.18); padding: 6px 10px; border-radius: 999px; color: var(--muted); }
+    .refine-btn { margin-left: auto; }
+
+    .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-xl); overflow: hidden; box-shadow: var(--shadow-elev); transition: all var(--dur) var(--ease); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); }
+    .card:hover { transform: translateY(-3px); box-shadow: 0 14px 36px rgba(0,0,0,.12); border-color: rgba(0,122,255,0.25); }
+    .photo { position: relative; height: 180px; background: linear-gradient(180deg, #e8eefc 0%, #cfdaf7 100%); }
+    .photo .img { width: 100%; height: 100%; object-fit: cover; display: block; transform: scale(1); transition: transform .25s ease; }
+    .card:hover .photo .img { transform: scale(1.03); }
+    .overlay { position:absolute; inset:0; background-image: linear-gradient(180deg, rgba(255,255,255,.35), rgba(255,255,255,.05)); }
+    .badge-corner { position: absolute; top: 10px; left: 10px; display:flex; gap:6px; }
+    .fav-btn { position:absolute; top:10px; right:10px; background: var(--glass); border:1px solid var(--line); border-radius: 999px; width:34px; height:34px; display:grid; place-items:center; cursor:pointer; transition: all var(--dur) var(--ease); }
+    .fav-btn:hover { transform: translateY(-2px); }
+    .fit-badge { position:absolute; bottom:10px; left:10px; background: var(--glass); border:1px solid var(--line); padding:6px 10px; border-radius:999px; }
+    .card-body { padding: 12px; display: grid; gap: 8px; }
+    .title { font-weight: 600; }
+    .muted { color: var(--muted); font-size: 12px; }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .price { margin-left:auto; font-weight:700; }
+    .tradeoff { color: #8a2a1f; font-size: 12px; }
+    .amenities { display:flex; gap:8px; align-items:center; color: var(--muted); font-size:12px; }
+
+    .chat { display: grid; grid-template-rows: auto auto 1fr auto; gap: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-xl); padding: 12px; box-shadow: var(--shadow-elev); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); }
+    .chat .messages { overflow: auto; display: grid; gap: 8px; padding-right: 6px; }
+    .msg { background: rgba(240,245,255,0.9); border: 1px solid var(--line); padding: 10px; border-radius: 14px; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); box-shadow: var(--shadow-elev); }
+    .msg.user { background: #fff; border-color: rgba(0,0,0,0.08); }
+    .chat .composer { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+
+    .kpi { display:none }
+    .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .kpi-card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 10px; box-shadow: var(--shadow-elev); }
+    .kpi-card .val { font-weight: 700; font-size: 18px; }
+    .kpi-card .label { font-size: 12px; color: var(--muted); }
+
+    .compare-drawer { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(255,255,255,0.8); border-top: 1px solid var(--line); box-shadow: 0 -10px 30px rgba(0,0,0,0.12); border-radius: 18px 18px 0 0; padding: 10px; transform: translateY(100%); transition: transform .25s ease; -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); }
+    .compare-drawer.open { transform: translateY(0%); }
+    .compare-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .compare-card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 0; overflow:hidden; box-shadow: var(--shadow-elev); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+    .compare-photo { height: 90px; background: linear-gradient(180deg, #eef3ff, #dfe8ff); position:relative; }
+    .compare-body { padding: 10px; }
+
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(255,255,255,0.6); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); display: none; align-items: center; justify-content: center; padding: 16px; }
+    .modal-backdrop.open { display: flex; }
+    .modal { width: 100%; max-width: 720px; background: rgba(255,255,255,0.85); border: 1px solid var(--line); border-radius: var(--r-xl); box-shadow: var(--shadow-elev); overflow: hidden; -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6); }
+    .modal header { background: none; border: none; box-shadow: none; padding: 14px 16px; }
+    .modal .content { padding: 16px; display: grid; gap: 12px; }
+    .quiz-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+
+    .divider { height: 1px; background: var(--line); margin: 6px 0; border-radius: 1px; }
+
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    /* Accessibility */
+    :focus { outline: none; }
+    .btn:focus, .input:focus, select:focus, textarea:focus, .range:focus { outline: none; box-shadow: 0 0 0 3px rgba(0,122,255,0.15); }
+
+    /* Sticky chat on desktop */
+    #agent {
+      position: sticky;
+      top: 16px;
+      align-self: start;
+      height: fit-content;
+    }
+    #agent .chat {
+      max-height: calc(100vh - 120px);
+      display: flex;
+      flex-direction: column;
+    }
+    #agent .chatlog {
+      overflow: auto;
+      flex: 1 1 auto;
+    }
+
+    /* Floating chat for mobile */
+    @media (max-width: 1100px){
+      #agent {
+        position: fixed;
+        right: 12px;
+        bottom: 76px;
+        width: min(380px, 92vw);
+        max-height: 70vh;
+        z-index: 60;
+        border-radius: var(--r-xl);
+        overflow: hidden;
+        display: none;
+        background: rgba(255,255,255,0.85);
+        -webkit-backdrop-filter: blur(20px) saturate(1.5);
+        backdrop-filter: blur(20px) saturate(1.5);
+        border: 1px solid rgba(0,0,0,.08);
+        box-shadow: 0 18px 40px rgba(0,0,0,.18);
+      }
+      #agent.open { display:block; }
+      #agent .chat { max-height: 70vh; }
+      #agent .chatlog { max-height: calc(70vh - 120px); }
+    }
+
+    /* Floating Action Button */
+    #chatFab {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      z-index: 70;
+      border: 1px solid rgba(0,0,0,.08);
+      border-radius: 999px;
+      padding: 14px 18px;
+      font-weight: 600;
+      cursor: pointer;
+      background: rgba(255,255,255,0.85);
+      -webkit-backdrop-filter: blur(16px);
+      backdrop-filter: blur(16px);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+      transition: all .3s var(--ease);
+    }
+    #chatFab:hover {
+      box-shadow: 0 12px 28px rgba(0,0,0,0.18);
+      transform: translateY(-2px);
+    }
+
+    /* Responsive */
+    @media (max-width: 1180px) {
+      .main { grid-template-columns: 1fr; }
+      .results { grid-template-columns: 1fr; }
+    }
+
+    /* Reduced motion */
+    @media (prefers-reduced-motion: reduce) {
+      * { transition: none !important; animation: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app" aria-live="polite">
+    <header role="banner">
+      <div class="hero">
+        <div class="hero-wrap">
+          <div class="h1">Find your long stay</div>
+          <div class="sub">Flexible homes with hotel-like comfort</div>
+          <div class="searchbar" role="search">
+            <input id="heroBudget" class="input" type="number" min="200" step="50" placeholder="Budget (USD)" />
+            <select id="heroArea" class="input">
+              <option value="">Any area</option>
+              <option>Bogotá</option>
+              <option>Medellín</option>
+              <option>Punta Cana</option>
+              <option>CDMX</option>
+            </select>
+            <select id="heroBedrooms" class="input">
+              <option value="">Any beds</option>
+              <option value="0">Studio</option>
+              <option value="1">1</option>
+              <option value="2">2</option>
+              <option value="3">3+</option>
+            </select>
+            <button class="btn btn-accent" id="heroExplore">Explore stays</button>
+          </div>
+          <div class="destinations" aria-label="Popular destinations">
+            <span class="dest-chip" data-dest="Bogotá">Bogotá</span>
+            <span class="dest-chip" data-dest="Medellín">Medellín</span>
+            <span class="dest-chip" data-dest="Punta Cana">Punta Cana</span>
+            <span class="dest-chip" data-dest="CDMX">CDMX</span>
+          </div>
+          <div class="row" style="gap:8px; margin-top:6px;">
+            <button class="btn btn-ghost" id="openQuizBtn" aria-haspopup="dialog">Onboarding</button>
+            <button class="btn" id="exportBtn" aria-label="Export data">Export</button>
+            <button class="btn" id="importBtn" aria-label="Import data">Import</button>
+            <input type="file" id="importFile" accept="application/json" style="display:none" />
+            <button class="btn btn-ghost" id="resetBtn" aria-label="Reset app">Reset</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Neighborhood Scroller -->
+    <section class="row" id="vibeScroller" style="overflow:auto; gap:8px; padding:4px 2px;">
+      <!-- populated by JS -->
+    </section>
+
+    <div class="main">
+      <section>
+        <div class="results-head">
+          <div class="summary-pills" id="summaryPills"></div>
+          <button class="btn refine-btn" id="openRefine">Refine</button>
+        </div>
+        <main class="results" id="results" role="main" aria-live="polite"></main>
+      </section>
+
+      <div id="agent">
+        <section class="chat" aria-label="Travel Concierge">
+        <div class="h3">Travel Concierge</div>
+        <div class="muted">Tell me your ideal stay—sunny desk, walkable cafes, quiet nights?</div>
+        <div class="row">
+          <button class="btn" data-qa="budget">Stick to budget</button>
+          <button class="btn" data-qa="comfort">Upgrade comfort</button>
+          <button class="btn" data-qa="fast">Close fast</button>
+        </div>
+        <div class="kpi-card" id="tripCard" style="background:#0f1320;">
+          <div class="row" style="justify-content: space-between;">
+            <div id="tripText" class="muted">Trip: Any • $1200 • Any beds</div>
+            <a href="#" id="tripAdjust" aria-label="Adjust search">Adjust</a>
+          </div>
+        </div>
+        <div id="impactPanel" class="kpi-card" style="display:none" role="region" aria-live="polite">
+          <div class="row" style="justify-content: space-between; align-items:center">
+            <div id="impactText" class="muted"></div>
+            <div class="actions">
+              <button class="btn btn-primary" id="applyWhatIf">Apply</button>
+              <button class="btn" id="dismissWhatIf">Dismiss</button>
+            </div>
+          </div>
+        </div>
+        <div class="messages chatlog" id="messages" aria-live="polite" aria-atomic="false"></div>
+        <div class="composer">
+          <input id="chatInput" class="input" aria-label="Ask the concierge" placeholder="Try: show top 3 / budget +10% / focus on Poblado" />
+          <button id="sendChat" class="btn btn-accent">Send</button>
+        </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- KPI ribbon -->
+    <footer class="row" id="ribbon" style="justify-content:center; gap:12px; color: var(--muted); padding: 10px 0;">
+      <!-- populated by JS -->
+      <button class="btn btn-ghost" id="openAdmin" aria-haspopup="dialog">Admin</button>
+    </footer>
+  </div>
+
+  <button id="chatFab" aria-controls="agent" aria-expanded="false" title="Chat">💬 Chat</button>
+
+  <div class="compare-drawer" id="compareDrawer" aria-label="Compare drawer" aria-live="polite">
+    <div class="row" style="justify-content: space-between; align-items: center; margin-bottom: 8px;">
+      <div class="title">Compare (max 3)</div>
+      <button class="btn btn-ghost" id="closeCompare">Close</button>
+    </div>
+    <div class="compare-grid" id="compareGrid"></div>
+  </div>
+
+  <!-- Refine Sheet Modal -->
+  <div class="modal-backdrop" id="refineModal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="refineTitle">
+      <header>
+        <div class="title" id="refineTitle">Refine your search</div>
+      </header>
+      <div class="divider"></div>
+      <div class="content">
+        <div class="quiz-grid">
+          <div>
+            <label for="budget">Monthly budget (USD)</label>
+            <input id="budget" class="input" type="number" min="200" step="50" />
+          </div>
+          <div>
+            <label for="area">Area</label>
+            <select id="area" class="input">
+              <option value="">Any</option>
+              <option>Bogotá</option>
+              <option>Medellín</option>
+              <option>Punta Cana</option>
+              <option>CDMX</option>
+            </select>
+          </div>
+          <div>
+            <label for="bedrooms">Bedrooms</label>
+            <select id="bedrooms" class="input">
+              <option value="">Any</option>
+              <option value="0">Studio</option>
+              <option value="1">1</option>
+              <option value="2">2</option>
+              <option value="3">3+</option>
+            </select>
+          </div>
+          <div>
+            <label for="persona">Persona</label>
+            <select id="persona" class="input">
+              <option value="individual">Individual</option>
+              <option value="corporate">Corporate</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label>Options</label>
+          <div class="checkbox-row">
+            <label class="chip"><input type="checkbox" id="furnished" /> Furnished</label>
+            <label class="chip"><input type="checkbox" id="pets" /> Pet-friendly</label>
+            <label class="chip"><input type="checkbox" id="parking" /> Parking</label>
+            <label class="chip"><input type="checkbox" id="internet" /> High-speed internet</label>
+          </div>
+        </div>
+        <div>
+          <label>Must-haves</label>
+          <div class="checkbox-row" id="mustHavesRow"></div>
+        </div>
+        <div>
+          <label>Nice-to-haves</label>
+          <div class="checkbox-row" id="niceHavesRow"></div>
+        </div>
+      </div>
+      <div class="divider"></div>
+      <div class="actions" style="padding: 12px 16px; justify-content: flex-end;">
+        <button class="btn" id="closeRefine">Close</button>
+        <button class="btn btn-primary" id="applyFilters">Apply</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="quizModal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="quizTitle">
+      <header>
+        <div class="title" id="quizTitle">Onboarding: Find your long stay in ~45 seconds</div>
+      </header>
+      <div class="divider"></div>
+      <div class="content">
+        <div class="quiz-grid">
+          <div>
+            <label>Budget (USD)</label>
+            <input id="qBudget" type="number" class="input" min="300" step="50" />
+          </div>
+          <div>
+            <label>Area</label>
+            <select id="qArea" class="input">
+              <option value="">Any</option>
+              <option>Bogotá</option>
+              <option>Medellín</option>
+              <option>Punta Cana</option>
+              <option>CDMX</option>
+            </select>
+          </div>
+          <div>
+            <label>Bedrooms</label>
+            <select id="qBedrooms" class="input">
+              <option value="">Any</option>
+              <option value="0">Studio</option>
+              <option value="1">1</option>
+              <option value="2">2</option>
+              <option value="3">3+</option>
+            </select>
+          </div>
+          <div>
+            <label>Furnished</label>
+            <select id="qFurnished" class="input">
+              <option value="any">Any</option>
+              <option value="yes">Yes</option>
+              <option value="no">No</option>
+            </select>
+          </div>
+          <div>
+            <label>Pets</label>
+            <select id="qPets" class="input">
+              <option value="any">Any</option>
+              <option value="yes">Yes</option>
+              <option value="no">No</option>
+            </select>
+          </div>
+          <div>
+            <label>Persona</label>
+            <select id="qPersona" class="input">
+              <option value="individual">Individual</option>
+              <option value="corporate">Corporate</option>
+            </select>
+          </div>
+        </div>
+        <div id="corporateBlock" style="display:none">
+          <div class="divider"></div>
+          <div class="title">Corporate Policy</div>
+          <div class="quiz-grid">
+            <div>
+              <label>Max budget (USD)</label>
+              <input id="qCorpBudget" type="number" class="input" min="300" step="50" />
+            </div>
+            <div>
+              <label>Invoice needed</label>
+              <select id="qCorpInvoice" class="input">
+                <option value="no">No</option>
+                <option value="yes">Yes</option>
+              </select>
+            </div>
+            <div style="grid-column: span 2;">
+              <label>Forbidden areas (comma separated)</label>
+              <input id="qCorpForbidden" class="input" placeholder="e.g., Poblado, Polanco" />
+            </div>
+            <div style="grid-column: span 2;">
+              <label>Required amenities</label>
+              <div class="checkbox-row" id="qCorpRequired"></div>
+            </div>
+          </div>
+        </div>
+        <div>
+          <label>Must-haves</label>
+          <div class="checkbox-row" id="qMust"></div>
+        </div>
+        <div>
+          <label>Nice-to-haves</label>
+          <div class="checkbox-row" id="qNice"></div>
+        </div>
+      </div>
+      <div class="divider"></div>
+      <div class="actions" style="padding: 12px 16px; justify-content: flex-end;">
+        <button class="btn" id="skipQuiz">Skip</button>
+        <button class="btn btn-primary" id="saveQuiz">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ---------- Storage Helpers ----------
+    const LS_KEYS = {
+      preferences: 'ltr_prefs',
+      chat: 'ltr_chat',
+      favorites: 'ltr_favs',
+      holds: 'ltr_holds',
+      metrics: 'ltr_metrics',
+      compare: 'ltr_compare',
+      bundles: 'ltr_bundles',
+      planB: 'ltr_planb'
+    };
+    const load = (k, fallback) => {
+      try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : fallback; } catch { return fallback; }
+    };
+    const save = (k, v) => { localStorage.setItem(k, JSON.stringify(v)); };
+
+    // ---------- Mock Data (12 listings) ----------
+    const LISTINGS = [
+      { id: 'bg-101', title: 'Bright Loft near Parque 93', area: 'Bogotá', zone: 'Chicó', bedrooms: 1, furnished: true, pets: false, baseRent: 950, utilities: 120, internet: 40, parking: 60, cleaning: 80, amenities: ['balcony','gym','24/7 security'], photoQuality: 0.85, extensionRate: 0.7 },
+      { id: 'bg-102', title: 'Family 2BR in Usaquén', area: 'Bogotá', zone: 'Usaquén', bedrooms: 2, furnished: true, pets: true, baseRent: 1200, utilities: 160, internet: 45, parking: 80, cleaning: 110, amenities: ['park nearby','workspace','elevator'], photoQuality: 0.78, extensionRate: 0.62 },
+      { id: 'bg-103', title: 'Studio in Chapinero Alto', area: 'Bogotá', zone: 'Chapinero', bedrooms: 0, furnished: false, pets: false, baseRent: 600, utilities: 90, internet: 35, parking: 0, cleaning: 60, amenities: ['laundry','city view'], photoQuality: 0.68, extensionRate: 0.55 },
+      { id: 'md-201', title: '1BR in El Poblado, Provenza', area: 'Medellín', zone: 'Poblado', bedrooms: 1, furnished: true, pets: true, baseRent: 1100, utilities: 120, internet: 50, parking: 70, cleaning: 90, amenities: ['pool','gym','doorman'], photoQuality: 0.9, extensionRate: 0.78 },
+      { id: 'md-202', title: '3BR Duplex, Laureles', area: 'Medellín', zone: 'Laureles', bedrooms: 3, furnished: false, pets: true, baseRent: 1400, utilities: 190, internet: 45, parking: 100, cleaning: 120, amenities: ['workspace','quiet street','AC'], photoQuality: 0.74, extensionRate: 0.6 },
+      { id: 'md-203', title: 'Compact Studio Envigado', area: 'Medellín', zone: 'Envigado', bedrooms: 0, furnished: true, pets: false, baseRent: 700, utilities: 95, internet: 35, parking: 0, cleaning: 50, amenities: ['market nearby'], photoQuality: 0.65, extensionRate: 0.5 },
+      { id: 'pc-301', title: 'Beachfront 1BR, Bávaro', area: 'Punta Cana', zone: 'Bávaro', bedrooms: 1, furnished: true, pets: false, baseRent: 1300, utilities: 150, internet: 60, parking: 80, cleaning: 120, amenities: ['beach access','pool','AC'], photoQuality: 0.88, extensionRate: 0.7 },
+      { id: 'pc-302', title: '2BR Garden Condo', area: 'Punta Cana', zone: 'Cap Cana', bedrooms: 2, furnished: true, pets: true, baseRent: 1700, utilities: 180, internet: 60, parking: 120, cleaning: 140, amenities: ['garden','gym','24/7 security'], photoQuality: 0.82, extensionRate: 0.66 },
+      { id: 'mx-401', title: 'Roma Norte Designer 1BR', area: 'CDMX', zone: 'Roma Norte', bedrooms: 1, furnished: true, pets: true, baseRent: 1500, utilities: 140, internet: 55, parking: 90, cleaning: 110, amenities: ['workspace','balcony','doorman'], photoQuality: 0.92, extensionRate: 0.8 },
+      { id: 'mx-402', title: 'Coyoacán Quiet 2BR', area: 'CDMX', zone: 'Coyoacán', bedrooms: 2, furnished: false, pets: false, baseRent: 1100, utilities: 130, internet: 45, parking: 70, cleaning: 90, amenities: ['quiet street','patio'], photoQuality: 0.7, extensionRate: 0.58 },
+      { id: 'mx-403', title: 'Condesa Top-Floor Studio', area: 'CDMX', zone: 'Condesa', bedrooms: 0, furnished: true, pets: true, baseRent: 1250, utilities: 120, internet: 55, parking: 0, cleaning: 80, amenities: ['park nearby','balcony'], photoQuality: 0.86, extensionRate: 0.74 },
+      { id: 'md-204', title: '2BR New Build, Sabaneta', area: 'Medellín', zone: 'Sabaneta', bedrooms: 2, furnished: true, pets: false, baseRent: 950, utilities: 110, internet: 40, parking: 60, cleaning: 80, amenities: ['gym','playground'], photoQuality: 0.76, extensionRate: 0.62 }
+    ];
+
+    const AMENITY_OPTIONS = ['balcony','gym','24/7 security','workspace','pool','AC','park nearby','laundry','doorman','quiet street','garden','patio','market nearby','elevator','playground','city view'];
+
+    // ---------- State ----------
+    const defaultPrefs = {
+      budget: 1200,
+      area: '',
+      bedrooms: '',
+      furnished: false,
+      pets: false,
+      parking: false,
+      internet: false,
+      must: [],
+      nice: [],
+      persona: 'individual',
+      vibes: [],
+      policy: {
+        max_budget: null,
+        forbidden_areas: [],
+        required_amenities: [],
+        invoice_needed: false
+      }
+    };
+    let prefs = load(LS_KEYS.preferences, defaultPrefs);
+    let chatHistory = load(LS_KEYS.chat, []);
+    let favorites = new Set(load(LS_KEYS.favorites, []));
+    let holds = new Set(load(LS_KEYS.holds, []));
+    let compareIds = new Set(load(LS_KEYS.compare, []));
+    let metrics = load(LS_KEYS.metrics, { ttff: null, highFitSeen: 0, totalShown: 0, holds: 0, leases: 0, firstShownAt: null });
+    let bundles = load(LS_KEYS.bundles, {}); // per listingId: {internet:true, cleaning:true, parking:true}
+    let planBById = load(LS_KEYS.planB, {});
+
+    // ---------- Utils ----------
+    const currency = (v) => `$${Math.round(v).toLocaleString()}`;
+    const clamp01 = (v) => Math.max(0, Math.min(1, v));
+    const defaultOneTimeFees = (l) => Math.round(l.baseRent * 0.5 + 50);
+    const listingTCO = (l) => {
+      const b = bundles[l.id] || { internet: true, cleaning: true, parking: l.parking > 0 };
+      const internet = b.internet ? l.internet : 0;
+      const cleaning = b.cleaning ? l.cleaning : 0;
+      const parking = b.parking ? l.parking : 0;
+      return l.baseRent + l.utilities + internet + parking + cleaning;
+    };
+    const bedroomText = (b) => (b === 0 ? 'Studio' : b >= 3 ? '3+ BR' : `${b} BR`);
+
+    // ---------- Embedded JSON Helpers ----------
+    function readJSON(id) {
+      const el = document.getElementById(id);
+      if (!el) return null;
+      try { return JSON.parse(el.textContent || 'null'); } catch { return null; }
+    }
+    const NEIGHBORHOODS = () => (readJSON('neighborhoods')?.items) || [];
+    const CONTRACTS = () => (readJSON('contracts')?.items) || [];
+
+    function neighborhoodFor(listing) {
+      // Map by zone name first, else by keywords
+      const name = (listing.zone || listing.area || '').toLowerCase();
+      const nbs = NEIGHBORHOODS();
+      return nbs.find(n => n.name.toLowerCase() === name) ||
+             nbs.find(n => name.includes(n.name.toLowerCase())) ||
+             nbs.find(n => listing.title.toLowerCase().includes(n.name.toLowerCase())) || null;
+    }
+    function neighborhoodScore(listing, userVibes) {
+      const nb = neighborhoodFor(listing);
+      if (!nb) return { score: 0, vibesChip: null };
+      let score = 0, parts = [];
+      if (nb.safety_index >= 0.75) { score += 0.03; parts.push('Safe'); }
+      if (nb.avg_noise <= 0.35) { score += 0.03; parts.push('Quiet'); }
+      if (userVibes && userVibes.length) {
+        const overlap = nb.vibe.filter(v => userVibes.includes(v)).length;
+        if (overlap >= 2) { score += 0.02; parts.push(nb.vibe.slice(0,2).join(' + ')); }
+      }
+      return { score: Math.min(0.08, score), vibesChip: parts[parts.length-1] || nb.vibe.slice(0,2).join(' + ') };
+    }
+
+    function corporatePenalty(listing, policy) {
+      if (!policy) return 0;
+      let p = 0;
+      const forbid = (policy.forbidden_areas || []).map(x=>String(x).toLowerCase().trim());
+      const reqs = policy.required_amenities || [];
+      const inForbidden = forbid.includes((listing.zone||listing.area||'').toLowerCase());
+      if (inForbidden) p += 0.15;
+      const missing = reqs.filter(r => !listing.amenities.includes(r));
+      p += Math.min(0.24, missing.length * 0.08);
+      // invoice_needed: assume all can invoice for prototype
+      return p;
+    }
+
+    // ---------- Fit Score ----------
+    function computeFit(listing, prefs) {
+      // Hard fit: area, bedrooms, furnished/pets, must-haves, budget pressure
+      let hardParts = 0, hardTotal = 1; // base eligibility
+      const areaOk = !prefs.area || listing.area === prefs.area;
+      const brOk = !prefs.bedrooms || (Number(prefs.bedrooms) === 3 ? listing.bedrooms >= 3 : listing.bedrooms === Number(prefs.bedrooms));
+      const furnishedOk = !prefs.furnished || listing.furnished;
+      const petsOk = !prefs.pets || listing.pets;
+      const mustOk = (prefs.must || []).every(m => listing.amenities.includes(m));
+      const optsOk = (!prefs.parking || listing.parking > 0) && (!prefs.internet || listing.internet >= 50);
+      const hardFit = [areaOk, brOk, furnishedOk, petsOk, mustOk, optsOk].reduce((s, x) => s + (x ? 1 : 0), 0) / 6;
+
+      // Soft fit: nice-to-haves overlap
+      const niceOverlap = (prefs.nice || []).filter(n => listing.amenities.includes(n)).length;
+      const softFit = (prefs.nice && prefs.nice.length) ? niceOverlap / prefs.nice.length : 0.5;
+
+      // Cost score: budget proximity
+      const tco = listingTCO(listing);
+      const budget = prefs.budget || 1200;
+      const costScore = clamp01(
+        tco <= budget ? 1 - (budget - tco) / Math.max(budget, 1) * 0.4 : 1 - (tco - budget) / Math.max(budget, 1)
+      );
+
+      // Photo quality and extension rate already 0..1
+      const photo = clamp01(listing.photoQuality);
+      const extension = clamp01(listing.extensionRate);
+
+      // Neighborhood subscore up to +0.08
+      const nb = neighborhoodScore(listing, prefs.vibes || []);
+
+      // Corporate penalties
+      const corpP = prefs.persona === 'corporate' ? corporatePenalty(listing, prefs.policy || {}) : 0;
+
+      // Penalties: over budget, missing musts, no parking when wanted, poor internet if wanted
+      let penalties = 0;
+      if (tco > budget) penalties += Math.min(0.15, (tco - budget) / budget * 0.15);
+      if (!mustOk && (prefs.must || []).length) penalties += 0.2;
+      if (prefs.parking && listing.parking === 0) penalties += 0.08;
+      if (prefs.internet && listing.internet < 50) penalties += 0.06;
+      penalties += corpP;
+
+      const score = 0.40 * hardFit + 0.25 * softFit + 0.15 * costScore + 0.10 * photo + 0.10 * extension + nb.score - penalties;
+      const pct = Math.round(clamp01(score) * 100);
+
+      // Chips and tradeoff
+      const chips = [];
+      if (areaOk) chips.push(`In ${listing.area}`);
+      if (brOk) chips.push(bedroomText(listing.bedrooms));
+      if (furnishedOk && prefs.furnished) chips.push('Furnished');
+      if (petsOk && prefs.pets) chips.push('Pet friendly');
+      if (niceOverlap >= 2) chips.push(`+${niceOverlap} nice-to-haves`);
+      if (tco <= budget) chips.push('Under budget');
+      if (nb.vibesChip) chips.push(nb.vibesChip);
+      while (chips.length > 2) chips.shift();
+
+      let trade = '';
+      if (tco > budget) trade = `Over budget by ${currency(tco - budget)}`;
+      else if (!mustOk && (prefs.must||[]).length) trade = 'Missing a must-have';
+      else if (prefs.internet && listing.internet < 50) trade = 'Internet below requested speed';
+      else if (prefs.parking && listing.parking === 0) trade = 'No parking included';
+      else trade = 'Slightly farther from hotspots';
+
+      const reasons = [];
+      if (tco < budget) reasons.push('Low price');
+      if (niceOverlap) reasons.push('+' + niceOverlap + ' amenities');
+      if (photo >= 0.85) reasons.push('great photos');
+      if (extension >= 0.75) reasons.push('high extension rate');
+      if (nb.score > 0) reasons.push('good neighborhood');
+
+      const corporateReady = prefs.persona !== 'corporate' || corpP === 0;
+
+      return { score: pct, chips, trade, tco, costScore, hardFit, softFit, reasons, corporateReady };
+    }
+
+    // ---------- Rendering ----------
+    const el = (sel) => document.querySelector(sel);
+    const resultsEl = el('#results');
+    const messagesEl = el('#messages');
+
+    function renderFiltersFromPrefs() {
+      el('#budget').value = prefs.budget;
+      el('#area').value = prefs.area;
+      el('#bedrooms').value = String(prefs.bedrooms ?? '');
+      el('#furnished').checked = !!prefs.furnished;
+      el('#pets').checked = !!prefs.pets;
+      el('#parking').checked = !!prefs.parking;
+      el('#internet').checked = !!prefs.internet;
+      el('#persona').value = prefs.persona || 'individual';
+      renderAmenityCheckboxes('#mustHavesRow', prefs.must);
+      renderAmenityCheckboxes('#niceHavesRow', prefs.nice);
+    }
+
+    function readFiltersToPrefs() {
+      prefs.budget = Number(el('#budget').value || 1200);
+      prefs.area = el('#area').value;
+      prefs.bedrooms = el('#bedrooms').value !== '' ? Number(el('#bedrooms').value) : '';
+      prefs.furnished = el('#furnished').checked;
+      prefs.pets = el('#pets').checked;
+      prefs.parking = el('#parking').checked;
+      prefs.internet = el('#internet').checked;
+      prefs.must = readAmenityChecks('#mustHavesRow');
+      prefs.nice = readAmenityChecks('#niceHavesRow');
+      prefs.persona = el('#persona').value;
+      save(LS_KEYS.preferences, prefs);
+    }
+
+    function renderAmenityCheckboxes(rootSel, selected) {
+      const root = el(rootSel);
+      root.innerHTML = '';
+      AMENITY_OPTIONS.forEach(a => {
+        const id = `${rootSel.replace('#','')}-${a}`;
+        const wrapper = document.createElement('label');
+        wrapper.className = 'chip';
+        wrapper.innerHTML = `<input type="checkbox" id="${id}" ${selected?.includes(a)?'checked':''}/> ${a}`;
+        root.appendChild(wrapper);
+      });
+    }
+    function readAmenityChecks(rootSel) {
+      const root = el(rootSel);
+      return Array.from(root.querySelectorAll('input[type="checkbox"]'))
+        .filter(i => i.checked).map(i => i.id.split('-').slice(1).join('-'));
+    }
+
+    function cardHTML(l, fit) {
+      const fav = favorites.has(l.id);
+      const held = holds.has(l.id);
+      const fitLabel = fit.score >= 85 ? 'Great match' : fit.score >= 70 ? 'Good match' : 'Decent match';
+      return `
+        <article class="card" aria-label="Listing card" tabindex="0">
+          <div class="photo">
+            <img class="img" alt="Photo of ${l.title}" src="data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='640' height='360'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0%' stop-color='%231b2540'/><stop offset='100%' stop-color='%230f1320'/></linearGradient></defs><rect width='100%' height='100%' fill='url(%23g)'/><text x='50%' y='50%' fill='%23a6b0c3' font-family='sans-serif' font-size='18' text-anchor='middle'>${l.area} • ${l.zone}</text></svg>`)}"/>
+            <div class="overlay"></div>
+            <div class="badge-corner">
+              ${fit.chips.slice(0,1).map(c=>`<span class='chip'>${c}</span>`).join('')}
+            </div>
+            <button class="fav-btn" aria-label="Toggle favorite" data-fav="${l.id}">❤</button>
+            <div class="fit-badge" title="${fit.reasons.join(' • ')}">${fitLabel} ${fit.score}%</div>
+          </div>
+          <div class="card-body">
+            <div class="row">
+              <div class="title">${l.title}</div>
+              <div class="price">${currency(fit.tco)}/mo</div>
+            </div>
+            <div class="muted">${l.area} • ${l.zone} • ${bedroomText(l.bedrooms)} ${fit.corporateReady ? '<span class="chip" title="Corporate policy pass">Corporate-ready</span>':''}</div>
+            <div class="row">${fit.chips.map(c => `<span class='chip' aria-label='why it fits'>${c}</span>`).join('')}</div>
+            <div class="tradeoff"><strong>Good to know:</strong> ${fit.trade}</div>
+            <div class="amenities">
+              <svg width="16" height="16"><use href="#i-wifi"/></svg>
+              <svg width="16" height="16"><use href="#i-desk"/></svg>
+              <svg width="16" height="16"><use href="#i-pet"/></svg>
+              <svg width="16" height="16"><use href="#i-gym"/></svg>
+              <svg width="16" height="16"><use href="#i-balcony"/></svg>
+            </div>
+            <div class="row" style="margin-top: 6px;">
+              <button class="btn btn-accent" aria-pressed="${held}" data-hold="${l.id}" title="Hold 24h—no commitment">${held?'Held 24h':'Hold 24h'}</button>
+              <button class="btn btn-ghost" aria-label="Add to compare" data-cmp="${l.id}">Compare</button>
+              <button class="btn ${fav?'btn-primary':''}" aria-pressed="${fav}" data-fav="${l.id}">${fav?'Favorited':'Favorite'}</button>
+              <button class="btn" data-bundle="${l.id}">Bundle</button>
+              <button class="btn" data-quote="${l.id}">Quote</button>
+              <button class="btn" data-contract="${l.id}">Explain contract</button>
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
+    function renderResults() {
+      const enriched = LISTINGS.map(l => ({ l, fit: computeFit(l, prefs) }))
+        .sort((a,b) => b.fit.score - a.fit.score);
+
+      // KPI: first fit timing and distribution
+      if (!metrics.firstShownAt) { metrics.firstShownAt = Date.now(); save(LS_KEYS.metrics, metrics); }
+      metrics.totalShown = enriched.length; save(LS_KEYS.metrics, metrics);
+
+      const highCount = enriched.filter(x => x.fit.score >= 85).length;
+      if (!metrics.ttff && highCount > 0) {
+        metrics.ttff = Math.round((Date.now() - metrics.firstShownAt) / 1000);
+        save(LS_KEYS.metrics, metrics);
+      }
+
+      resultsEl.innerHTML = enriched.map(({l, fit}) => cardHTML(l, fit)).join('');
+
+      // Bind buttons
+      resultsEl.querySelectorAll('[data-fav]').forEach(btn => btn.addEventListener('click', () => toggleFavorite(btn.getAttribute('data-fav'))));
+      resultsEl.querySelectorAll('[data-hold]').forEach(btn => btn.addEventListener('click', () => toggleHold(btn.getAttribute('data-hold'))));
+      resultsEl.querySelectorAll('[data-cmp]').forEach(btn => btn.addEventListener('click', () => addToCompare(btn.getAttribute('data-cmp'))));
+      resultsEl.querySelectorAll('[data-focus]').forEach(btn => btn.addEventListener('click', () => focusOnListing(btn.getAttribute('data-focus'))));
+      resultsEl.querySelectorAll('[data-bundle]').forEach(btn => btn.addEventListener('click', () => openBundle(btn.getAttribute('data-bundle'))));
+      resultsEl.querySelectorAll('[data-quote]').forEach(btn => btn.addEventListener('click', () => printQuote(btn.getAttribute('data-quote'))));
+      resultsEl.querySelectorAll('[data-contract]').forEach(btn => btn.addEventListener('click', () => openContractModal(btn.getAttribute('data-contract'))));
+
+      updateKPIs();
+    }
+
+    // ---------- Compare Drawer ----------
+    function addToCompare(id) {
+      if (compareIds.has(id)) return openCompare();
+      if (compareIds.size >= 3) return openCompare();
+      compareIds.add(id); persistCompare(); renderCompare(); openCompare();
+    }
+    function removeFromCompare(id) { compareIds.delete(id); persistCompare(); renderCompare(); }
+    function persistCompare() { save(LS_KEYS.compare, Array.from(compareIds)); }
+    function openCompare() { el('#compareDrawer').classList.add('open'); }
+    function closeCompare() { el('#compareDrawer').classList.remove('open'); }
+    function renderCompare() {
+      const grid = el('#compareGrid');
+      const items = LISTINGS.filter(l => compareIds.has(l.id));
+      grid.innerHTML = items.map(l => {
+        const fit = computeFit(l, prefs);
+        return `
+          <div class="compare-card">
+            <div class="compare-photo"></div>
+            <div class="compare-body">
+              <div class="row" style="justify-content: space-between;">
+                <div class="title">${l.title}</div>
+                <button class="btn btn-ghost" aria-label="Remove from compare" onclick="(${removeFromCompare}).call(null, '${l.id}')">×</button>
+              </div>
+              <div class="muted">${l.area} • ${l.zone} • ${bedroomText(l.bedrooms)}</div>
+              <div class="row"><span class="chip">Price ${currency(fit.tco)}/mo</span><span class="chip">Vibe ${computeFit(l,prefs).chips.join(' • ')}</span><span class="chip" title="Extension probability">Ext ${(Math.round(l.extensionRate*100))}%</span></div>
+            </div>
+          </div>
+        `;
+      }).join('') || '<div class="muted">Add listings to compare.</div>';
+    }
+
+    // ---------- Favorites & Holds ----------
+    function toggleFavorite(id) {
+      if (favorites.has(id)) favorites.delete(id); else favorites.add(id);
+      save(LS_KEYS.favorites, Array.from(favorites));
+      renderResults();
+    }
+    function toggleHold(id) {
+      const wasHeld = holds.has(id);
+      if (wasHeld) holds.delete(id); else holds.add(id);
+      save(LS_KEYS.holds, Array.from(holds));
+      // Mock conversion: 30% of holds become leases when toggled on
+      if (!wasHeld) { metrics.holds += 1; if (Math.random() < 0.3) metrics.leases += 1; save(LS_KEYS.metrics, metrics); }
+      // Plan B suggestion if new hold on top listing
+      if (!wasHeld) { suggestPlanB(id); }
+      renderResults();
+    }
+
+    function suggestPlanB(heldId) {
+      const sorted = LISTINGS.map(l => ({ l, fit: computeFit(l, prefs) })).sort((a,b)=>b.fit.score-a.fit.score);
+      const top = sorted[0];
+      const held = sorted.find(x => x.l.id === heldId);
+      const baseScore = (held || top).fit.score;
+      const plan = sorted.find(x => x.l.id !== (held||top).l.id && x.fit.score >= baseScore - 5);
+      if (plan) {
+        planBById[heldId] = plan.l.id; save(LS_KEYS.planB, planBById);
+        assistantReply(`Plan B ready: ${plan.l.title} (${plan.fit.score}%).`);
+      }
+    }
+
+    // ---------- KPIs ----------
+    function updateKPIs() {
+      const enriched = LISTINGS.map(l => computeFit(l, prefs));
+      const high = enriched.filter(x => x.score >= 85).length;
+      const pctHigh = Math.round((high / Math.max(1, enriched.length)) * 100);
+      const ttff = metrics.ttff == null ? '–' : (metrics.ttff+'s');
+      el('#ribbon').firstChild ? null : null;
+      const ribbon = el('#ribbon');
+      ribbon.innerHTML = `Matched in ${ttff} · ${pctHigh}% high-fit options` + ribbon.innerHTML;
+    }
+
+    // ---------- AI Assistant (Mock) ----------
+    function addMessage(role, text) {
+      const msg = { id: Date.now() + Math.random().toString(16).slice(2), role, text, t: Date.now() };
+      chatHistory.push(msg); save(LS_KEYS.chat, chatHistory);
+      const div = document.createElement('div');
+      div.className = 'msg ' + (role === 'user' ? 'user' : '');
+      div.textContent = text;
+      messagesEl.appendChild(div);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+    function assistantReply(text) { addMessage('assistant', text); }
+    // What-If Engine
+    let pendingWhatIf = null;
+    function whatIf(change) {
+      const simulated = JSON.parse(JSON.stringify(prefs));
+      change(simulated);
+      const before = LISTINGS.map(l => computeFit(l, prefs));
+      const after = LISTINGS.map(l => computeFit(l, simulated));
+      const matchesBefore = before.filter(x => x.score >= 70).length;
+      const matchesAfter = after.filter(x => x.score >= 70).length;
+      const highBefore = before.filter(x => x.score >= 85).length;
+      const highAfter = after.filter(x => x.score >= 85).length;
+      const avgTcoBefore = Math.round(before.reduce((s,x,i)=>s+listingTCO(LISTINGS[i]),0)/LISTINGS.length);
+      const avgTcoAfter = Math.round(after.reduce((s,x,i)=>s+listingTCO(LISTINGS[i]),0)/LISTINGS.length);
+      return { simulated, deltaMatches: matchesAfter - matchesBefore, deltaHighFits: highAfter - highBefore, deltaAvgTCO: avgTcoAfter - avgTcoBefore };
+    }
+
+    function showImpactPanel(result) {
+      pendingWhatIf = result.simulated;
+      const sign = (n)=> n>0?'+':'';
+      el('#impactText').textContent = `${sign(result.deltaMatches)}${result.deltaMatches} matches, ${sign(-result.deltaAvgTCO)}${-result.deltaAvgTCO} avg TCO, ${sign(result.deltaHighFits)}${result.deltaHighFits} p.p. fit ≥ 85%`;
+      el('#impactPanel').style.display = '';
+    }
+    function hideImpactPanel() { pendingWhatIf = null; el('#impactPanel').style.display = 'none'; }
+
+    function handleCommand(input) {
+      const text = input.trim();
+      if (!text) return;
+      addMessage('user', text);
+
+      // Simple command parsing
+      const lower = text.toLowerCase();
+      let responded = false;
+
+      // budget +/- percent or number
+      const m1 = lower.match(/budget\s*([+\-])\s*(\d+)(%?)/);
+      if (m1) {
+        const sign = m1[1] === '+' ? 1 : -1; const amt = Number(m1[2]); const isPct = m1[3] === '%';
+        const delta = isPct ? prefs.budget * (amt/100) : amt;
+        const result = whatIf(p => { p.budget = Math.max(200, Math.round(p.budget + sign * delta)); });
+        showImpactPanel(result);
+        assistantReply(`What if budget ${sign>0?'+':'-'}${amt}${isPct?'%':''}?`);
+        responded = true;
+      }
+
+      // focus on area/zone
+      const m2 = lower.match(/focus on\s+([a-zA-Z\s]+)/);
+      if (m2) {
+        const areaWord = m2[1].trim();
+        const areas = ['bogotá','medellín','punta cana','cdmx'];
+        if (areas.includes(areaWord)) {
+          const result = whatIf(p => { p.area = areaWord.replace(/\b\w/g, c => c.toUpperCase()); });
+          showImpactPanel(result);
+        } else {
+          const result = whatIf(p => { p.nice = Array.from(new Set([...(p.nice||[]), 'park nearby','workspace'])); });
+          showImpactPanel(result);
+        }
+        assistantReply(`What if we focus on ${areaWord}?`); responded = true;
+      }
+
+      // show top N
+      const m3 = lower.match(/show top\s*(\d+)/);
+      if (m3) {
+        const n = Math.max(1, Math.min(5, Number(m3[1])));
+        const top = LISTINGS.map(l => ({l, fit: computeFit(l, prefs)})).sort((a,b)=>b.fit.score-a.fit.score).slice(0,n);
+        assistantReply(top.map((x,i)=>`${i+1}. ${x.l.title} (${x.fit.score}%) – ${currency(x.fit.tco)}`).join('\n'));
+        responded = true;
+      }
+
+      // filter bedrooms
+      const m4 = lower.match(/what if\s*bedrooms\s*=\s*(studio|\d+)|\b(studio|\d+\s*br)\b/);
+      if (m4) {
+        const token = (m4[1] || m4[2]).trim();
+        const br = token.includes('studio') ? 0 : Number(token.replace(/[^0-9]/g,''));
+        const result = whatIf(p => { p.bedrooms = br; });
+        showImpactPanel(result);
+        assistantReply(`What if bedrooms = ${bedroomText(br)}?`); responded = true;
+      }
+
+      // expand areas
+      if (/expand areas/.test(lower)) {
+        const result = whatIf(p => { p.area = ''; });
+        showImpactPanel(result);
+        assistantReply('What if we expand areas to all cities?'); responded = true;
+      }
+
+      // toggles furnished/pets
+      const m5 = lower.match(/toggle\s*(furnished|pets)\s*(on|off)?/);
+      if (m5) {
+        const key = m5[1] === 'furnished' ? 'furnished' : 'pets';
+        const to = m5[2] ? (m5[2] === 'on') : !prefs[key];
+        const result = whatIf(p => { p[key] = to; });
+        showImpactPanel(result);
+        assistantReply(`What if we ${to?'require':'ignore'} ${key}?`); responded = true;
+      }
+
+      // explain clause CL-### or question containing deposit etc.
+      const m6 = lower.match(/explain\s+cl[-_ ]?(\d+)/) || lower.match(/cl[-_ ]?(\d{3})/);
+      if (m6) {
+        const id = 'CL-' + m6[1];
+        const clause = (CONTRACTS()||[]).find(c => c.id.toLowerCase() === id.toLowerCase());
+        if (clause) assistantReply(`${clause.title}: ${clause.plain_explanation} [${clause.id}]`);
+        else assistantReply('Clause not found.');
+        responded = true;
+      } else if (/what\s+is\s+(deposit|utilities|cleaning)/.test(lower)) {
+        const keyword = lower.match(/what\s+is\s+(deposit|utilities|cleaning)/)[1];
+        const clause = (CONTRACTS()||[]).find(c => c.tags.includes(keyword));
+        if (clause) assistantReply(`${clause.title}: ${clause.plain_explanation} [${clause.id}]`);
+        else assistantReply('No matching clause found.');
+        responded = true;
+      }
+
+      if (!responded) {
+        // fallback: echo a suggestion
+        assistantReply('Try commands like: "show top 3", "budget +10%", or "focus on Medellín".');
+      }
+    }
+
+    // ---------- Onboarding Quiz ----------
+    function openQuiz() { el('#quizModal').classList.add('open'); }
+    function closeQuiz() { el('#quizModal').classList.remove('open'); }
+    function mountQuiz() {
+      // mount amenity chips
+      renderAmenityCheckboxes('#qMust', prefs.must || []);
+      renderAmenityCheckboxes('#qNice', prefs.nice || []);
+      renderAmenityCheckboxes('#qCorpRequired', prefs.policy?.required_amenities || []);
+      el('#qBudget').value = prefs.budget || 1200;
+      el('#qArea').value = prefs.area || '';
+      el('#qBedrooms').value = (prefs.bedrooms === '' ? '' : String(prefs.bedrooms));
+      el('#qFurnished').value = prefs.furnished ? 'yes' : 'any';
+      el('#qPets').value = prefs.pets ? 'yes' : 'any';
+      el('#qPersona').value = prefs.persona || 'individual';
+      el('#corporateBlock').style.display = (prefs.persona === 'corporate') ? '' : 'none';
+      el('#qCorpBudget').value = prefs.policy?.max_budget || '';
+      el('#qCorpInvoice').value = prefs.policy?.invoice_needed ? 'yes' : 'no';
+      el('#qCorpForbidden').value = (prefs.policy?.forbidden_areas || []).join(', ');
+    }
+    function saveQuizToPrefs() {
+      prefs.budget = Number(el('#qBudget').value || 1200);
+      prefs.area = el('#qArea').value;
+      const qbr = el('#qBedrooms').value; prefs.bedrooms = qbr === '' ? '' : Number(qbr);
+      const qf = el('#qFurnished').value; prefs.furnished = qf === 'yes' ? true : false;
+      const qp = el('#qPets').value; prefs.pets = qp === 'yes' ? true : false;
+      prefs.must = readAmenityChecks('#qMust');
+      prefs.nice = readAmenityChecks('#qNice');
+      prefs.persona = el('#qPersona').value;
+      if (prefs.persona === 'corporate') {
+        prefs.policy = {
+          max_budget: Number(el('#qCorpBudget').value || 0) || null,
+          invoice_needed: el('#qCorpInvoice').value === 'yes',
+          forbidden_areas: (el('#qCorpForbidden').value || '').split(',').map(s=>s.trim()).filter(Boolean),
+          required_amenities: readAmenityChecks('#qCorpRequired')
+        };
+      } else {
+        prefs.policy = { max_budget: null, invoice_needed: false, forbidden_areas: [], required_amenities: [] };
+      }
+      save(LS_KEYS.preferences, prefs);
+      renderFiltersFromPrefs(); renderResults(); updateKPIs();
+    }
+
+    // ---------- Reset ----------
+    function resetAll() {
+      prefs = {...defaultPrefs};
+      chatHistory = [];
+      favorites = new Set();
+      holds = new Set();
+      compareIds = new Set();
+      metrics = { ttff: null, highFitSeen: 0, totalShown: 0, holds: 0, leases: 0, firstShownAt: null };
+      bundles = {};
+      planBById = {};
+      save(LS_KEYS.preferences, prefs);
+      save(LS_KEYS.chat, chatHistory);
+      save(LS_KEYS.favorites, []);
+      save(LS_KEYS.holds, []);
+      save(LS_KEYS.compare, []);
+      save(LS_KEYS.metrics, metrics);
+      save(LS_KEYS.bundles, bundles);
+      save(LS_KEYS.planB, planBById);
+      renderFiltersFromPrefs(); renderResults(); renderCompare();
+      messagesEl.innerHTML = '';
+      assistantReply('App reset. How can I help?');
+    }
+
+    // ---------- Init ----------
+    function mountChatFromHistory() {
+      messagesEl.innerHTML = '';
+      chatHistory.forEach(m => {
+        const div = document.createElement('div');
+        div.className = 'msg ' + (m.role === 'user' ? 'user' : '');
+        div.textContent = m.text;
+        messagesEl.appendChild(div);
+      });
+      if (chatHistory.length === 0) assistantReply('Welcome! Tell me your needs or try: "show top 3".');
+    }
+
+    function bindUI() {
+      el('#applyFilters').addEventListener('click', () => { readFiltersToPrefs(); renderResults(); });
+      el('#clearFilters')?.addEventListener('click', () => { prefs = {...defaultPrefs}; save(LS_KEYS.preferences, prefs); renderFiltersFromPrefs(); renderResults(); });
+      el('#sendChat').addEventListener('click', () => handleCommand(el('#chatInput').value));
+      el('#chatInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') { handleCommand(el('#chatInput').value); el('#chatInput').value=''; } });
+      el('#clearChat')?.addEventListener('click', () => { chatHistory = []; save(LS_KEYS.chat, chatHistory); messagesEl.innerHTML=''; assistantReply('Chat cleared.'); });
+      el('#resetBtn').addEventListener('click', resetAll);
+
+      el('#openQuizBtn').addEventListener('click', () => { mountQuiz(); openQuiz(); });
+      el('#skipQuiz').addEventListener('click', () => { closeQuiz(); });
+      el('#saveQuiz').addEventListener('click', () => { saveQuizToPrefs(); closeQuiz(); });
+
+      el('#closeCompare').addEventListener('click', closeCompare);
+
+      // Persona toggle
+      el('#qPersona').addEventListener('change', () => { const v = el('#qPersona').value; if (v === 'corporate') el('#corporateBlock').style.display=''; else el('#corporateBlock').style.display='none'; });
+
+      // What-if panel actions
+      el('#applyWhatIf').addEventListener('click', () => { if (pendingWhatIf) { prefs = pendingWhatIf; save(LS_KEYS.preferences, prefs); renderFiltersFromPrefs(); renderResults(); hideImpactPanel(); assistantReply('Applied.'); } });
+      el('#dismissWhatIf').addEventListener('click', hideImpactPanel);
+
+      // Export / Import
+      el('#exportBtn').addEventListener('click', exportAll);
+      el('#importBtn').addEventListener('click', () => el('#importFile').click());
+      el('#importFile').addEventListener('change', (e) => importAll(e.target.files[0]));
+      // Hero quick search
+      el('#heroExplore').addEventListener('click', () => {
+        if (el('#heroBudget').value) prefs.budget = Number(el('#heroBudget').value);
+        prefs.area = el('#heroArea').value;
+        prefs.bedrooms = el('#heroBedrooms').value===''? '': Number(el('#heroBedrooms').value);
+        save(LS_KEYS.preferences, prefs); renderFiltersFromPrefs(); renderResults();
+        document.getElementById('results').scrollIntoView({behavior:'smooth'});
+      });
+      document.querySelectorAll('[data-dest]').forEach(chip => chip.addEventListener('click', () => { prefs.area = chip.getAttribute('data-dest'); save(LS_KEYS.preferences, prefs); renderFiltersFromPrefs(); renderResults(); document.getElementById('results').scrollIntoView({behavior:'smooth'}); }));
+
+      // Refine modal
+      el('#openRefine').addEventListener('click', () => { openRefine(); });
+      el('#closeRefine').addEventListener('click', () => { closeRefine(); });
+      el('#tripAdjust').addEventListener('click', (e)=>{ e.preventDefault(); openRefine(); });
+
+      // Concierge quick actions
+      document.querySelector('[data-qa="budget"]').addEventListener('click', ()=>handleCommand('what if budget -10%'));
+      document.querySelector('[data-qa="comfort"]').addEventListener('click', ()=>handleCommand('toggle furnished on'));
+      document.querySelector('[data-qa="fast"]').addEventListener('click', ()=>handleCommand('show top 3'));
+
+      // Admin drawer
+      el('#openAdmin').addEventListener('click', ()=>{ alert(`Admin KPIs\nTTFF: ${metrics.ttff==null?'–':metrics.ttff+'s'}\nHigh-fit: ${document.getElementById('ribbon').textContent}`); });
+    }
+
+    function hydrate() {
+      renderFiltersFromPrefs();
+      renderResults();
+      renderCompare();
+      mountChatFromHistory();
+      updateKPIs();
+      renderVibeScroller();
+      updateTripCard();
+      // If no prefs stored yet, open onboarding on first load
+      const firstTime = !localStorage.getItem(LS_KEYS.preferences + '_seen');
+      if (firstTime) { localStorage.setItem(LS_KEYS.preferences + '_seen', '1'); mountQuiz(); openQuiz(); }
+    }
+
+    // Make compare functions globally accessible for inline onclick in compare cards
+    window.removeFromCompare = removeFromCompare;
+
+    // Accessibility improvements
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { closeCompare(); el('#quizModal').classList.remove('open'); }
+    });
+
+    // ---------- Bundles Modal (lightweight prompt-style) ----------
+    function openBundle(id) {
+      const l = LISTINGS.find(x => x.id === id); if (!l) return;
+      const current = bundles[id] || { internet: true, cleaning: true, parking: l.parking > 0 };
+      const internet = confirm(`${l.title}: Include Internet (${currency(l.internet)}/mo)?\nOK = Yes, Cancel = No`);
+      const cleaning = confirm(`Include Cleaning (${currency(l.cleaning)}/mo)?\nOK = Yes, Cancel = No`);
+      const parking = l.parking>0 ? confirm(`Include Parking (${currency(l.parking)}/mo)?\nOK = Yes, Cancel = No`) : false;
+      bundles[id] = { internet, cleaning, parking };
+      save(LS_KEYS.bundles, bundles);
+      renderResults(); renderCompare();
+    }
+
+    // ---------- Contracts Modal (simple alert for 3 clauses) ----------
+    function openContractModal(id) {
+      const clauses = (CONTRACTS()||[]).slice(0,3);
+      const text = clauses.map(c => `${c.id} • ${c.title}\n${c.plain_explanation}`).join('\n\n');
+      alert(`Key Clauses for this unit:\n\n${text}`);
+    }
+
+    // ---------- Export / Import / Quote ----------
+    function exportAll() {
+      const data = {
+        prefs, chat: chatHistory, favorites: Array.from(favorites), holds: Array.from(holds), compare: Array.from(compareIds), metrics, bundles, planBById
+      };
+      const blob = new Blob([JSON.stringify(data,null,2)], {type:'application/json'});
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'lt-rentals-export.json'; a.click(); URL.revokeObjectURL(a.href);
+    }
+    function importAll(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(reader.result);
+          prefs = data.prefs || prefs; chatHistory = data.chat || []; favorites = new Set(data.favorites || []); holds = new Set(data.holds || []); compareIds = new Set(data.compare || []); metrics = data.metrics || metrics; bundles = data.bundles || {}; planBById = data.planBById || {};
+          save(LS_KEYS.preferences, prefs); save(LS_KEYS.chat, chatHistory); save(LS_KEYS.favorites, Array.from(favorites)); save(LS_KEYS.holds, Array.from(holds)); save(LS_KEYS.compare, Array.from(compareIds)); save(LS_KEYS.metrics, metrics); save(LS_KEYS.bundles, bundles); save(LS_KEYS.planB, planBById);
+          renderFiltersFromPrefs(); renderResults(); renderCompare(); mountChatFromHistory(); updateKPIs();
+          assistantReply('Import complete.');
+        } catch { alert('Invalid JSON file.'); }
+      };
+      reader.readAsText(file);
+    }
+    function printQuote(id) {
+      const l = LISTINGS.find(x=>x.id===id); if (!l) return;
+      const fit = computeFit(l, prefs);
+      const w = window.open('', '_blank', 'width=720,height=900');
+      w.document.write(`<html><head><title>Quote - ${l.title}</title><style>body{font-family: system-ui; background:#fff; color:#111; padding:20px} .row{display:flex;gap:8px;align-items:center} .chip{border:1px solid #ddd; border-radius:999px; padding:4px 8px}</style></head><body>`);
+      w.document.write(`<h2>${l.title}</h2><div>${l.area} • ${l.zone} • ${bedroomText(l.bedrooms)}</div>`);
+      w.document.write(`<p><strong>TCO:</strong> ${currency(fit.tco)} / mo</p>`);
+      w.document.write(`<div class='row'>${fit.chips.map(c=>`<span class='chip'>${c}</span>`).join('')}</div>`);
+      w.document.write(`<p>Trade-off: ${fit.trade}</p>`);
+      w.document.write(`<hr/><small>Generated offline • ${new Date().toLocaleString()}</small>`);
+      w.document.write(`</body></html>`);
+      w.document.close();
+      w.focus();
+      w.print();
+    }
+
+    // Start
+    bindUI();
+    hydrate();
+  </script>
+
+  <script>
+  (function(){
+    const fab = document.getElementById('chatFab');
+    const agent = document.getElementById('agent');
+    if(!fab || !agent) return;
+
+    const isMobile = () => window.matchMedia('(max-width:1100px)').matches;
+
+    function syncVisibility(){
+      if(isMobile()){
+        fab.style.display = 'inline-flex';
+        if(!agent.classList.contains('open')) agent.style.display = 'none';
+      } else {
+        fab.style.display = 'none';
+        agent.style.display = '';
+        agent.classList.remove('open');
+        fab.setAttribute('aria-expanded','false');
+      }
+    }
+
+    fab.addEventListener('click', ()=>{
+      const open = agent.classList.toggle('open');
+      agent.style.display = open ? 'block' : 'none';
+      fab.setAttribute('aria-expanded', String(open));
+    });
+
+    window.addEventListener('resize', syncVisibility);
+    document.addEventListener('keydown', e=>{
+      if(e.key==='Escape' && agent.classList.contains('open')){
+        agent.classList.remove('open');
+        agent.style.display='none';
+        fab.setAttribute('aria-expanded','false');
+      }
+    });
+
+    syncVisibility();
+  })();
+  </script>
+
+  <!-- SVG Icons -->
+  <svg style="display:none" aria-hidden="true">
+    <symbol id="i-wifi" viewBox="0 0 24 24"><path fill="currentColor" d="M12 18a2 2 0 1 0 .001 3.999A2 2 0 0 0 12 18m-7-5a11 11 0 0 1 14 0l-1.5 1.5a9 9 0 0 0-11 0zm-3-4a16 16 0 0 1 20 0L20.5 10a14 14 0 0 0-17 0z"/></symbol>
+    <symbol id="i-desk" viewBox="0 0 24 24"><path fill="currentColor" d="M3 7h18v2H3V7m0 4h18v2H3v-2m3 4h12v2H6v-2"/></symbol>
+    <symbol id="i-pet" viewBox="0 0 24 24"><path fill="currentColor" d="M4 12a2 2 0 1 0 0-4a2 2 0 0 0 0 4m16 0a2 2 0 1 0 0-4a2 2 0 0 0 0 4M7 21s2-2 5-2s5 2 5 2s2-1 2-3c0-3-3-6-7-6s-7 3-7 6c0 2 2 3 2 3Z"/></symbol>
+    <symbol id="i-gym" viewBox="0 0 24 24"><path fill="currentColor" d="M7 7h2v10H7V7m8 0h2v10h-2V7M2 10h3v4H2v-4m17 0h3v4h-3v-4M9 11h6v2H9v-2"/></symbol>
+    <symbol id="i-balcony" viewBox="0 0 24 24"><path fill="currentColor" d="M4 4h16v2H4V4m2 4h12v10H6V8m2 2v6h2v-6H8m6 0v6h2v-6h-2"/></symbol>
+  </svg>
+
+  <!-- Neighborhoods JSON -->
+  <script type="application/json" id="neighborhoods">{
+    "items": [
+      {"name":"Virrey","vibe":["walkable","parks","cafés"],"safety_index":0.78,"avg_noise":0.32,"poi":[{"name":"Parque El Virrey","eta_min":6}]},
+      {"name":"Chapinero","vibe":["cafés","nightlife","walkable"],"safety_index":0.65,"avg_noise":0.55,"poi":[{"name":"Zona G","eta_min":10}]},
+      {"name":"Poblado","vibe":["nightlife","cafés","walkable"],"safety_index":0.72,"avg_noise":0.48,"poi":[{"name":"Provenza","eta_min":7}]},
+      {"name":"Laureles","vibe":["parks","walkable","cafés"],"safety_index":0.8,"avg_noise":0.28,"poi":[{"name":"Primer Parque","eta_min":5}]},
+      {"name":"Vistacana","vibe":["parks","quiet","walkable"],"safety_index":0.83,"avg_noise":0.22,"poi":[{"name":"Lake","eta_min":8}]},
+      {"name":"Roma Norte","vibe":["cafés","walkable","nightlife"],"safety_index":0.76,"avg_noise":0.4,"poi":[{"name":"Plaza Rio","eta_min":9}]},
+      {"name":"Condesa","vibe":["parks","walkable","cafés"],"safety_index":0.77,"avg_noise":0.35,"poi":[{"name":"Parque México","eta_min":6}]},
+      {"name":"Polanco","vibe":["walkable","cafés","quiet"],"safety_index":0.82,"avg_noise":0.27,"poi":[{"name":"Antara","eta_min":12}]}
+    ]
+  }</script>
+
+  <!-- Contracts JSON -->
+  <script type="application/json" id="contracts">{
+    "items": [
+      {"id":"CL-201","title":"Security Deposit","plain_explanation":"A refundable deposit equal to half a month of rent, returned at end of stay minus damages.","tags":["deposit","fees"]},
+      {"id":"CL-202","title":"Utilities Coverage","plain_explanation":"Monthly utilities include water and electricity up to a fair-use cap.","tags":["utilities"]},
+      {"id":"CL-203","title":"Cleaning Service","plain_explanation":"A bi-weekly cleaning is included if selected in the bundle.","tags":["cleaning","service"]},
+      {"id":"CL-204","title":"Pet Policy","plain_explanation":"Pets are allowed in designated units with prior approval.","tags":["pets"]},
+      {"id":"CL-205","title":"Extension Terms","plain_explanation":"Stays can be extended month-to-month subject to availability.","tags":["extension"]},
+      {"id":"CL-206","title":"Early Termination","plain_explanation":"Early termination requires 30 days notice; fees may apply.","tags":["termination"]},
+      {"id":"CL-207","title":"Parking","plain_explanation":"Parking is optional and priced monthly if available.","tags":["parking"]},
+      {"id":"CL-208","title":"Invoicing","plain_explanation":"Tax-compliant invoices are available for corporate stays.","tags":["invoice","corporate"]},
+      {"id":"CL-209","title":"Internet","plain_explanation":"High-speed internet speed varies by building; minimum 35 Mbps.","tags":["internet"]},
+      {"id":"CL-210","title":"House Rules","plain_explanation":"Quiet hours after 10pm; no parties.","tags":["rules"]}
+    ]
+  }</script>
+</body>
+</html>
+
+
